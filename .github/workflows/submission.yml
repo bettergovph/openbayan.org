@@ -54,6 +54,23 @@ jobs:
           MESSAGE: ${{ steps.submission.outputs.message }}
         run: gh issue comment "$ISSUE_NUMBER" --edit-last --create-if-none --body "$MESSAGE"
 
+      # The script writes frontmatter as JSON, which is valid YAML but not how
+      # Prettier writes it. Without this step the pull request fails Code Quality.
+      # Lifecycle scripts stay off because this job holds a token that can push.
+      - name: Install pnpm
+        if: steps.submission.outputs.result == 'ready'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+
+      - name: Format the submission
+        if: steps.submission.outputs.result == 'ready'
+        env:
+          FILE_PATH: ${{ steps.submission.outputs.path }}
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec prettier --write -- "$FILE_PATH"
+
       - name: Open or refresh the pull request
         if: steps.submission.outputs.result == 'ready'
         env:
